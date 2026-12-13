@@ -32,10 +32,10 @@ If a host gives no base directory for the skill, use `~/.agents/skills/hexamend/
 
 ## Claude Code
 
-Tested: 2.1.308.
+Tested: 2.1.308; plugin install checked on 2.1.335 (--plugin-dir).
 - Spawn tool: `Agent` (alias `Task`). Parameters: `description`, `prompt`, `subagent_type`, `model`, optionally `isolation`. Several `Agent` calls in one message run in parallel.
 - Invocation: `/hexamend ...` (interactive and `-p`); the text after the name is the argument string.
-- Skill dir: read from `~/.claude/skills/hexamend` (a symlink to the real folder); relative paths in the skill resolve; the base directory is given.
+- Skill dir: comes from the plugin install (marketplace `hexamend-marketplace`, plugin cache `~/.claude/plugins/cache/hexamend-marketplace/hexamend/<commit-sha>/`); Claude Code gives the base directory and relative paths in the skill resolve. A leftover `~/.claude/skills/hexamend` symlink loads a second plugin named hexamend and conflicts ("name already taken"), so remove it.
 - Rules files: `CLAUDE.md` (also `.claude/` rules, unverified); subagents receive them except Explore and Plan.
 - Question tool: `AskUserQuestion`.
 - Model override: the `model` parameter of `Agent` per call; the global settings model does not decide it (unverified). Tiers: fast → `haiku`, default → `sonnet`, strongest → `opus`.
@@ -48,7 +48,7 @@ Tested: 2.1.308.
 Tested: Codex CLI 0.163.0.
 - Spawn tool: `spawn_agent` (then `wait_agent`). Subagents are spawned only when the prompt asks for them; say "launch N subagents in parallel".
 - Invocation: `$hexamend ...` in the TUI. Not available through `codex exec`: use the non-interactive form above.
-- Skill dir: reads `~/.agents/skills` natively; symlinks work; relative paths resolve.
+- Skill dir: reads `~/.agents/skills` natively; symlinks work; relative paths resolve. Plugin install (`codex plugin add hexamend@hexamend-marketplace`, verified from a local marketplace) puts a copy in `~/.codex/plugins/cache/hexamend-marketplace/hexamend/<version>/` and Codex reads it from there; a plugin plus a `~/.agents/skills` clone duplicates the skill.
 - Rules files: `AGENTS.md` only (ignores `CLAUDE.md`).
 - Question tool: none verified; ask with numbered options in text.
 - Model override: set in the spawn call where supported, otherwise inherit.
@@ -58,10 +58,10 @@ Tested: Codex CLI 0.163.0.
 
 ## Copilot CLI
 
-Skill access verified headless: 1.0.124; full run not yet verified. In `-p` mode the skill outside the working directory is readable only with `--add-dir ~/.agents/skills/hexamend`, and shell and edit tools need `--allow-all-tools`.
+Skill access verified headless and plugin install verified from a local marketplace: 1.0.124; full run not yet verified. In `-p` mode the skill outside the working directory is readable only with `--add-dir ~/.agents/skills/hexamend`, and shell and edit tools need `--allow-all-tools`.
 - Spawn tool: `task` (plus `read_agent`, `write_agent`, `list_agents`). Parallel launches work. Outside its fleet mode the default subagent model may be a cheap one: set the model explicitly where the tool allows it.
 - Invocation: `/hexamend` in interactive mode only; `-p` does not expand it, so use the non-interactive form above.
-- Skill dir: reads `~/.agents/skills` natively; symlinks and relative paths work.
+- Skill dir: reads `~/.agents/skills` natively; symlinks and relative paths work. Plugin install (`copilot plugin install hexamend@hexamend-marketplace`) also works; a `~/.agents/skills` clone shadows the plugin (personal skills win).
 - Rules files: `CLAUDE.md`, `AGENTS.md`, `.github/copilot-instructions.md`.
 - Question tool: none verified; ask with numbered options in text.
 - Model override: via the `task` call if supported, otherwise inherit.
@@ -74,7 +74,7 @@ Skill access verified headless: 1.0.124; full run not yet verified. In `-p` mode
 Skill access verified headless: Cursor CLI 2026.10.19; full run not yet verified. `-p` refuses an untrusted workspace: `--force` (alias `--yolo`) trusts it and allows commands; `--trust` alone only trusts the folder.
 - Spawn tool: `Task`. Parallel launches work.
 - Invocation: `/hexamend` in interactive mode and with `-p`.
-- Skill dir: reads `~/.agents/skills` and also `~/.claude/skills` (the `~/.claude/skills` copy wins and is loaded once); relative paths resolve.
+- Skill dir: reads `~/.agents/skills` and also `~/.claude/skills` (the `~/.claude/skills` copy wins and is loaded once); relative paths resolve. A marketplace route (`cursor-agent plugin marketplace add`, then install in the app) is untested.
 - Rules files: `CLAUDE.md`, `AGENTS.md`, `.cursor/rules/*.mdc` (only `alwaysApply` rules are auto-loaded; read the others by glob).
 - Question tool: none verified; ask with numbered options in text.
 - Model override: inherit unless the `Task` call exposes a model parameter.
@@ -97,10 +97,10 @@ Skill access verified headless: 2.1.2; full run not yet verified.
 
 ## Antigravity
 
-Tested: `agy` 1.4.5 (replaces Gemini CLI for free users).
+Tested: `agy` 1.4.5 (link and discovery); native `~/.agents/skills` reading from 1.5.16 is untested (replaces Gemini CLI for free users).
 - Spawn tool: `invoke_subagent` (plus `define_subagent`, `manage_subagents`). Use the `self` agent for edit-capable roles; `research` is read-only. Results arrive asynchronously through `send_message`: wait for all of them before continuing.
 - Invocation: `/hexamend` in interactive mode and with `-p`.
-- Skill dir: does not read `~/.agents/skills`; needs the symlink `~/.gemini/config/skills/hexamend`. Relative paths resolve for implicit use but are lost when the skill is invoked by slash: use the fallback skill directory `~/.agents/skills/hexamend/`.
+- Skill dir: 1.5.16 and later read `~/.agents/skills` natively; before 1.5.16 it needs the symlink `~/.gemini/config/skills/hexamend`. Relative paths resolve for implicit use; before 1.5.22 they are lost when the skill is invoked by slash (1.5.22 passes the `SKILL.md` path), so if no base directory is given use the fallback skill directory `~/.agents/skills/hexamend/`.
 - Rules files: `GEMINI.md`, `AGENTS.md`, `.agents/rules/*.md` with `trigger: always_on`.
 - Question tool: none verified; ask with numbered options in text.
 - Model override: inherit unless the agent definition sets one.
@@ -113,7 +113,7 @@ Tested: `agy` 1.4.5 (replaces Gemini CLI for free users).
 Tested: vibe 3.0.2 (Unified Harness, the default).
 - Spawn tool: `tools.agents.spawn({ name, message })` inside a `run_typescript` script; it resolves to the child's reply. Launch in parallel with `Promise.all` over several spawns in one script. A plain spawn inherits the parent's prompt and tools, so it can edit; the built-in `explore` subagent is read-only and is not offered on the Unified Harness. Custom subagents are `~/.vibe/agents/NAME.toml` with `agent_type = "subagent"`.
 - Invocation: `/hexamend ...` in interactive mode. With `-p`, send plain text naming the skill and its arguments (tested: "Use the hexamend skill with these arguments: light autonomous req=..."), or the non-interactive form above. `disable-model-invocation: true` hides the skill from the `skill` tool, so the model reads `SKILL.md` as a file.
-- Skill dir: reads `~/.vibe/skills` and `~/.agents/skills` (global) and `.vibe/skills`, `.agents/skills` (project); no link needed. Use the fallback skill directory `~/.agents/skills/hexamend/`.
+- Skill dir: reads `~/.vibe/skills` and `~/.agents/skills` (global) and `.vibe/skills`, `.agents/skills` (project); no link needed; after a `git pull` run `/reload`. Use the fallback skill directory `~/.agents/skills/hexamend/`.
 - Rules files: `AGENTS.md` (walked up from the working directory, plus `~/.vibe/AGENTS.md`); `CLAUDE.md` is not read.
 - Question tool: `ask_user_question`. With `-p` nobody can answer: run with `--agent auto-approve` (or `accept-edits` with tool approvals configured) and an autonomous run.
 - Model override: none per spawn; inherit and omit tiers.
@@ -126,7 +126,7 @@ Tested: vibe 3.0.2 (Unified Harness, the default).
 Untested (documentation only); largely replaced by Antigravity.
 - Spawn tool: one tool per agent, `codebase_investigator` and `generalist`. Use `generalist` for edit-capable roles. Subagents cannot nest (unverified).
 - Invocation: `/hexamend`; an optional `.gemini/commands/hexamend.toml` with `{{args}}` can pass arguments (unverified).
-- Skill dir and rules files: `GEMINI.md`; skill folder under `~/.gemini`. Unknown frontmatter keys are expected to be ignored but this is unverified.
+- Skill dir and rules files: `GEMINI.md`; reads `~/.agents/skills` natively (`/skills reload` after an update); extensions are not supported with this layout. Unknown frontmatter keys are expected to be ignored but this is unverified.
 - Question tool: none verified; use numbered options in text.
 - Model override: inherit.
 - Known limits: subagents need `experimental.enableAgents` on; explicit-only is not enforced.
@@ -136,6 +136,7 @@ Untested (documentation only); largely replaced by Antigravity.
 ## Copilot VS Code
 
 Untested (documentation only).
+- Skill dir: reads `~/.agents/skills` natively; the experimental agent-plugin route may not discover a root-level `SKILL.md`.
 - Spawn tool: `runSubagent` in agent mode; whether it is on by default is unclear.
 - Invocation: skill picked from the chat; use the non-interactive form if the slash form is missing.
 - Rules files: `.github/copilot-instructions.md`, `AGENTS.md` (unverified).
@@ -148,6 +149,7 @@ Untested (documentation only).
 ## Kiro
 
 Untested (documentation only).
+- Skill dir: Kiro CLI 3.7.1 and later read `~/.agents/skills` natively; Kiro IDE needs the link `~/.kiro/skills/hexamend` (Powers import is not supported with this layout).
 - Spawn tool: `subagent`.
 - Invocation: follow the non-interactive form.
 - Rules files: `AGENTS.md` and its steering files (unverified).
@@ -160,6 +162,7 @@ Untested (documentation only).
 ## Goose
 
 Untested (documentation only).
+- Skill dir: reads `~/.agents/skills` natively; `goose plugin install` is not supported with this layout.
 - Spawn tool: `delegate`, available in autonomous mode only; parallel only when asked explicitly.
 - Invocation: follow the non-interactive form.
 - Rules files: `AGENTS.md` (unverified).
@@ -172,6 +175,7 @@ Untested (documentation only).
 ## Amp
 
 Untested (documentation only).
+- Skill dir: reads `~/.agents/skills` natively; also scans `~/.claude/plugins/cache`, so with the Claude Code plugin installed the skill may appear twice.
 - Spawn tool: `Task`.
 - Invocation: follow the non-interactive form.
 - Rules files: `AGENTS.md` (unverified).
@@ -184,6 +188,7 @@ Untested (documentation only).
 ## Cline
 
 Untested (documentation only).
+- Skill dir: does not read `~/.agents/skills`; needs the link `~/.cline/skills/hexamend`.
 - Spawn tool: `spawn_agent`, but its subagents are read-only. They can run read-only roles (analysts, scouts, lenses, collector, triage, fix-check, report-writer) but cannot edit.
 - Fixer and resolver roles run inline: the main agent reads `prompts/fixer.md` or `prompts/resolver.md` and performs the fix itself, one finding at a time, and records the lost isolation in the recap.
 - Invocation: follow the non-interactive form.

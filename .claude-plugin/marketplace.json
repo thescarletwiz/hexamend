@@ -1,0 +1,11 @@
+{
+  "name": "hexamend-marketplace",
+  "owner": { "name": "thescarletwiz" },
+  "plugins": [
+    {
+      "name": "hexamend",
+      "source": "./",
+      "description": "Reviews an implemented branch or file set against its requirements and fixes what it finds, cycle after cycle."
+    }
+  ]
+}
